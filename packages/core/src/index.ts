@@ -120,6 +120,7 @@ export {
 } from "./sessions.js";
 
 export {
+  BUTTONS_LIMITS,
   MessageRejectedError,
   createOutboundMessage,
   createOutboundText,

@@ -66,6 +66,8 @@ export function createOutboundProcessor(deps: {
       await sender.sendText(connectionId, to, content.text, providerId);
       return;
     }
+    // Refused when the message is created; a job that still gets here fails instead of sending nothing.
+    if (content.type === "buttons") throw new MediaUnavailableError("buttons_not_supported");
     const fetched = await fetchMedia(content.url);
     if (!fetched.ok) throw new MediaUnavailableError(fetched.error);
     await sender.sendMedia(connectionId, to, {

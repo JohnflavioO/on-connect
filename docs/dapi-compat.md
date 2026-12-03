@@ -65,6 +65,12 @@ Erros seguem o envelope da D-API: `{ "success": false, "error": "...", "statusCo
 
 ## Envio (fase 2)
 
+Botões de resposta: `POST /interactive/send/nativeflow` com
+`{ sessionId, to, body, buttons: [{ type: "quick_reply", id, title }] }` (1 a 3
+botões; título cortado em 20 caracteres, o limite da Meta). Só sessões oficiais
+(Meta) enviam botões, como mensagem interativa; sessão por WhatsApp Web responde
+422, e o integrador deve mandar o mesmo conteúdo como texto (o Tendi já faz isso).
+
 `POST /messages/send/text` com `{ sessionId, to, text }` (`to` com DDI, só
 dígitos, ou um JID `...@s.whatsapp.net`). A API gera na hora o id do WhatsApp
 (`3EB0...`), grava a mensagem com ele e o devolve como `messageId`,

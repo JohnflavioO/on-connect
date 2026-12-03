@@ -177,6 +177,15 @@ export function toMetaOutgoing(content: OutboundContent): MetaOutgoing {
   switch (content.type) {
     case "text":
       return { type: "text", text: { body: content.text, preview_url: false } };
+    case "buttons":
+      return {
+        type: "interactive",
+        interactive: {
+          type: "button",
+          body: { text: content.text },
+          action: { buttons: content.buttons.map(button => ({ type: "reply", reply: { id: button.id, title: button.title } })) },
+        },
+      };
     case "image":
     case "video": {
       const part = { link: content.url, ...(content.caption ? { caption: content.caption } : {}) };

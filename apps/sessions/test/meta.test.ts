@@ -78,6 +78,21 @@ describe("Meta webhook mapping", () => {
     expect(toMetaOutgoing({ type: "audio", url: "https://x.example/v.ogg", voice: true }))
       .toEqual({ type: "audio", audio: { link: "https://x.example/v.ogg" } });
   });
+
+  it("sends reply buttons as an interactive message", () => {
+    expect(toMetaOutgoing({ type: "buttons", text: "Qual plano?", buttons: [{ id: "opt-1", title: "Start" }, { id: "opt-2", title: "Pro" }] }))
+      .toEqual({
+        type: "interactive",
+        interactive: {
+          type: "button",
+          body: { text: "Qual plano?" },
+          action: { buttons: [
+            { type: "reply", reply: { id: "opt-1", title: "Start" } },
+            { type: "reply", reply: { id: "opt-2", title: "Pro" } },
+          ] },
+        },
+      });
+  });
 });
 
 describe("Graph API client", () => {
