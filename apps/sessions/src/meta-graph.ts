@@ -23,7 +23,8 @@ export type MetaOutgoing =
   | { type: "image"; image: { link: string; caption?: string } }
   | { type: "video"; video: { link: string; caption?: string } }
   | { type: "audio"; audio: { link: string } }
-  | { type: "document"; document: { link: string; filename?: string; caption?: string } };
+  | { type: "document"; document: { link: string; filename?: string; caption?: string } }
+  | { type: "interactive"; interactive: { type: "button"; body: { text: string }; action: { buttons: Array<{ type: "reply"; reply: { id: string; title: string } }> } } };
 
 export interface MetaGraph {
   phoneNumber(phoneNumberId: string): Promise<MetaPhoneNumber>;

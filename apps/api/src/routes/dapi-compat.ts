@@ -1,4 +1,5 @@
 import {
+  BUTTONS_LIMITS,
   CompatSessionError,
   MessageRejectedError,
   MetaSignupError,
@@ -81,10 +82,20 @@ const META_SIGNUP_ERRORS: Record<MetaSignupError["reason"], [number, string]> = 
   tenant_inactive: [403, "Session is suspended"],
 };
 
+/** Meta caps a reply button title at 20 characters: a longer one is cut at a word, with an ellipsis. */
+export function shortTitle(title: string): string {
+  const clean = title.replace(/\s+/g, " ").trim();
+  if (clean.length <= BUTTONS_LIMITS.maxTitle) return clean;
+  const room = clean.slice(0, BUTTONS_LIMITS.maxTitle - 1);
+  const atWord = room.lastIndexOf(" ");
+  return `${(atWord >= 8 ? room.slice(0, atWord) : room).trimEnd()}…`;
+}
+
 const SEND_ERRORS: Record<MessageRejectedError["reason"], [number, string]> = {
   connection_not_found: [404, "Session not found"],
   connection_not_ready: [400, "Session is not connected"],
   tenant_inactive: [403, "Session is suspended"],
+  buttons_not_supported: [422, "Buttons are only available on official (Meta) sessions"],
 };
 
 const COMPAT_ERRORS: Record<CompatSessionError["reason"], [number, string]> = {
@@ -445,7 +456,7 @@ export const dapiCompatRoutes: FastifyPluginAsync<DapiCompatRouteOptions> = asyn
   ) => {
     const to = rawTo.split("@")[0]?.replace(/\D/g, "") ?? "";
     if (!/^[0-9]{8,15}$/.test(to)) return fail(reply, 400, "to must be a phone number with country code");
-    if (content.type !== "text") {
+    if (content.type !== "text" && content.type !== "buttons") {
       const issue = checkWebhookUrl(content.url);
       if (issue) return fail(reply, 400, "media URL must be a public https URL");
     }
@@ -571,6 +582,37 @@ export const dapiCompatRoutes: FastifyPluginAsync<DapiCompatRouteOptions> = asyn
       fileName: request.body.fileName ?? null,
       mimetype: request.body.mimetype ?? null,
       caption: request.body.caption ?? null,
+    }),
+  );
+
+  /**
+   * Reply buttons (D-API `interactive/send/nativeflow`, quick_reply buttons). Sent as Meta interactive
+   * reply buttons on official sessions; WhatsApp Web sessions answer 422 so the integrator falls back
+   * to plain text with numbered options.
+   */
+  app.post<{ Body: SendBody & { body: string; buttons: Array<{ type?: string; id: string; title: string }> } }>(
+    "/interactive/send/nativeflow",
+    sendSchema(["body", "buttons"], {
+      body: { type: "string", minLength: 1, maxLength: BUTTONS_LIMITS.maxText },
+      buttons: {
+        type: "array",
+        minItems: 1,
+        maxItems: BUTTONS_LIMITS.maxButtons,
+        items: {
+          type: "object",
+          required: ["id", "title"],
+          properties: {
+            type: { type: "string", enum: ["quick_reply"] },
+            id: { type: "string", minLength: 1, maxLength: BUTTONS_LIMITS.maxId },
+            title: { type: "string", minLength: 1, maxLength: 200 },
+          },
+        },
+      },
+    }),
+    async (request, reply) => send(request, reply, request.body.sessionId, request.body.to, {
+      type: "buttons",
+      text: request.body.body,
+      buttons: request.body.buttons.map(button => ({ id: button.id, title: shortTitle(button.title) })),
     }),
   );
 

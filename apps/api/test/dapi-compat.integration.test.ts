@@ -350,6 +350,19 @@ describe.skipIf(!enabled)("D-API compatible sessions (PostgreSQL 17)", () => {
     expect(badNumber.statusCode).toBe(400);
   });
 
+  it("refuses reply buttons on a WhatsApp Web session (only official sessions send them)", async () => {
+    const buttons = await call(keyA, "POST", "/interactive/send/nativeflow", {
+      sessionId: SESSION, to: "5585999990000", body: "Qual plano?",
+      buttons: [{ type: "quick_reply", id: "opt-1", title: "Start" }, { type: "quick_reply", id: "opt-2", title: "Pro" }],
+    });
+    expect(buttons.json<Envelope>()).toMatchObject({ statusCode: 422 });
+    const tooMany = await call(keyA, "POST", "/interactive/send/nativeflow", {
+      sessionId: SESSION, to: "5585999990000", body: "x",
+      buttons: [1, 2, 3, 4].map(n => ({ id: `opt-${n}`, title: `Opção ${n}` })),
+    });
+    expect(tooMany.statusCode).toBe(400);
+  });
+
   it("deletes the session and lets the same id be created again", async () => {
     const old = await connectionOf(A, SESSION);
     const deleted = await call(keyA, "DELETE", `/sessions/${SESSION}`);

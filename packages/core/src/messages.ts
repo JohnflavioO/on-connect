@@ -94,7 +94,7 @@ export function toMessage(row: MessageRow): Message {
 }
 
 export class MessageRejectedError extends Error {
-  constructor(readonly reason: "connection_not_found" | "connection_not_ready" | "tenant_inactive") {
+  constructor(readonly reason: "connection_not_found" | "connection_not_ready" | "tenant_inactive" | "buttons_not_supported") {
     super(reason);
     this.name = "MessageRejectedError";
   }
@@ -123,7 +123,12 @@ export type OutboundContent =
   | { type: "text"; text: string }
   | { type: "image" | "video"; url: string; caption?: string | null }
   | { type: "audio"; url: string; voice?: boolean }
-  | { type: "document"; url: string; fileName?: string | null; mimetype?: string | null; caption?: string | null };
+  | { type: "document"; url: string; fileName?: string | null; mimetype?: string | null; caption?: string | null }
+  /** Up to 3 reply buttons (title up to 20 characters). Only the Meta Cloud API sends them. */
+  | { type: "buttons"; text: string; buttons: Array<{ id: string; title: string }> };
+
+/** Limits of WhatsApp reply buttons (Meta Cloud API). */
+export const BUTTONS_LIMITS = { maxButtons: 3, maxTitle: 20, maxId: 256, maxText: 1024 } as const;
 
 export async function createOutboundText(
   tx: ClientTransaction,
@@ -173,6 +178,10 @@ export async function createOutboundMessage(
   }
   if (!["whatsapp_web", "meta_cloud"].includes(row.provider) || row.status !== "connected") {
     throw new MessageRejectedError("connection_not_ready");
+  }
+  // Reply buttons exist only on the official API: WhatsApp Web no longer delivers them reliably.
+  if (input.content.type === "buttons" && row.provider !== "meta_cloud") {
+    throw new MessageRejectedError("buttons_not_supported");
   }
   // Meta assigns the message id when it accepts the send; an id made up
   // here (D-API layer) would never match Meta's statuses.
