@@ -125,10 +125,28 @@ export type OutboundContent =
   | { type: "audio"; url: string; voice?: boolean }
   | { type: "document"; url: string; fileName?: string | null; mimetype?: string | null; caption?: string | null }
   /** Up to 3 reply buttons (title up to 20 characters). Only the Meta Cloud API sends them. */
-  | { type: "buttons"; text: string; buttons: Array<{ id: string; title: string }> };
+  | { type: "buttons"; text: string; buttons: Array<{ id: string; title: string }> }
+  /**
+   * A list message: a button that opens up to 10 rows to pick one (row title up to 24 characters).
+   * Only the Meta Cloud API sends it; the customer's pick comes back like a reply button.
+   */
+  | {
+    type: "list";
+    text: string;
+    buttonText: string;
+    header?: string | null;
+    footer?: string | null;
+    sections: Array<{ title?: string | null; rows: Array<{ id: string; title: string; description?: string | null }> }>;
+  };
 
 /** Limits of WhatsApp reply buttons (Meta Cloud API). */
 export const BUTTONS_LIMITS = { maxButtons: 3, maxTitle: 20, maxId: 256, maxText: 1024 } as const;
+
+/** Limits of WhatsApp list messages (Meta Cloud API): 10 rows in all sections together. */
+export const LIST_LIMITS = {
+  maxRows: 10, maxSections: 10, maxRowTitle: 24, maxRowDescription: 72, maxSectionTitle: 24,
+  maxButtonText: 20, maxHeader: 60, maxFooter: 60, maxId: 200, maxText: 4096,
+} as const;
 
 export async function createOutboundText(
   tx: ClientTransaction,
@@ -179,8 +197,8 @@ export async function createOutboundMessage(
   if (!["whatsapp_web", "meta_cloud"].includes(row.provider) || row.status !== "connected") {
     throw new MessageRejectedError("connection_not_ready");
   }
-  // Reply buttons exist only on the official API: WhatsApp Web no longer delivers them reliably.
-  if (input.content.type === "buttons" && row.provider !== "meta_cloud") {
+  // Reply buttons and lists exist only on the official API: WhatsApp Web no longer delivers them reliably.
+  if ((input.content.type === "buttons" || input.content.type === "list") && row.provider !== "meta_cloud") {
     throw new MessageRejectedError("buttons_not_supported");
   }
   // Meta assigns the message id when it accepts the send; an id made up

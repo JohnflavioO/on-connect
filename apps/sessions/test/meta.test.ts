@@ -79,6 +79,23 @@ describe("Meta webhook mapping", () => {
       .toEqual({ type: "audio", audio: { link: "https://x.example/v.ogg" } });
   });
 
+  it("sends a list as an interactive list message", () => {
+    expect(toMetaOutgoing({
+      type: "list", text: "Como você avalia o atendimento?", buttonText: "Escolher nota", header: null, footer: null,
+      sections: [{ title: "Nota", rows: [{ id: "nota-1", title: "1 - Péssimo" }, { id: "nota-5", title: "5 - Ótimo", description: null }] }],
+    })).toEqual({
+      type: "interactive",
+      interactive: {
+        type: "list",
+        body: { text: "Como você avalia o atendimento?" },
+        action: { button: "Escolher nota", sections: [{ title: "Nota", rows: [
+          { id: "nota-1", title: "1 - Péssimo" },
+          { id: "nota-5", title: "5 - Ótimo" },
+        ] }] },
+      },
+    });
+  });
+
   it("sends reply buttons as an interactive message", () => {
     expect(toMetaOutgoing({ type: "buttons", text: "Qual plano?", buttons: [{ id: "opt-1", title: "Start" }, { id: "opt-2", title: "Pro" }] }))
       .toEqual({

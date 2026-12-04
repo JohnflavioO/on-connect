@@ -121,6 +121,7 @@ export {
 
 export {
   BUTTONS_LIMITS,
+  LIST_LIMITS,
   MessageRejectedError,
   createOutboundMessage,
   createOutboundText,

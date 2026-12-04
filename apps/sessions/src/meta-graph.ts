@@ -24,7 +24,17 @@ export type MetaOutgoing =
   | { type: "video"; video: { link: string; caption?: string } }
   | { type: "audio"; audio: { link: string } }
   | { type: "document"; document: { link: string; filename?: string; caption?: string } }
-  | { type: "interactive"; interactive: { type: "button"; body: { text: string }; action: { buttons: Array<{ type: "reply"; reply: { id: string; title: string } }> } } };
+  | { type: "interactive"; interactive: { type: "button"; body: { text: string }; action: { buttons: Array<{ type: "reply"; reply: { id: string; title: string } }> } } }
+  | {
+    type: "interactive";
+    interactive: {
+      type: "list";
+      header?: { type: "text"; text: string };
+      body: { text: string };
+      footer?: { text: string };
+      action: { button: string; sections: Array<{ title?: string; rows: Array<{ id: string; title: string; description?: string }> }> };
+    };
+  };
 
 export interface MetaGraph {
   phoneNumber(phoneNumberId: string): Promise<MetaPhoneNumber>;

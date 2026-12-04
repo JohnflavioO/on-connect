@@ -65,6 +65,13 @@ Erros seguem o envelope da D-API: `{ "success": false, "error": "...", "statusCo
 
 ## Envio (fase 2)
 
+Lista: `POST /interactive/send/list` com
+`{ sessionId, to, description, buttonText, title?, footerText?, sections: [{ title?, rows: [{ rowId, title, description? }] }] }`
+(até 10 linhas somando as seções; título da linha cortado em 24 caracteres, texto do
+botão em 20). Também só em sessões oficiais (Meta), como mensagem interativa de lista;
+sessão por WhatsApp Web responde 422. A linha escolhida pelo cliente chega como
+mensagem `interactive` com o título da linha no texto, igual ao toque num botão.
+
 Botões de resposta: `POST /interactive/send/nativeflow` com
 `{ sessionId, to, body, buttons: [{ type: "quick_reply", id, title }] }` (1 a 3
 botões; título cortado em 20 caracteres, o limite da Meta). Só sessões oficiais

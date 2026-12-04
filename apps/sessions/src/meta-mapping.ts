@@ -186,6 +186,23 @@ export function toMetaOutgoing(content: OutboundContent): MetaOutgoing {
           action: { buttons: content.buttons.map(button => ({ type: "reply", reply: { id: button.id, title: button.title } })) },
         },
       };
+    case "list":
+      return {
+        type: "interactive",
+        interactive: {
+          type: "list",
+          ...(content.header ? { header: { type: "text" as const, text: content.header } } : {}),
+          body: { text: content.text },
+          ...(content.footer ? { footer: { text: content.footer } } : {}),
+          action: {
+            button: content.buttonText,
+            sections: content.sections.map(section => ({
+              ...(section.title ? { title: section.title } : {}),
+              rows: section.rows.map(row => ({ id: row.id, title: row.title, ...(row.description ? { description: row.description } : {}) })),
+            })),
+          },
+        },
+      };
     case "image":
     case "video": {
       const part = { link: content.url, ...(content.caption ? { caption: content.caption } : {}) };
