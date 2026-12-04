@@ -363,6 +363,20 @@ describe.skipIf(!enabled)("D-API compatible sessions (PostgreSQL 17)", () => {
     expect(tooMany.statusCode).toBe(400);
   });
 
+  it("refuses a list on a WhatsApp Web session and a list with more than 10 rows", async () => {
+    const rows = (count: number) => Array.from({ length: count }, (_, n) => ({ rowId: `nota-${n + 1}`, title: `${n + 1}` }));
+    const list = await call(keyA, "POST", "/interactive/send/list", {
+      sessionId: SESSION, to: "5585999990000", description: "Como você avalia?", buttonText: "Escolher nota",
+      sections: [{ title: "Nota", rows: rows(5) }],
+    });
+    expect(list.json<Envelope>()).toMatchObject({ statusCode: 422 });
+    const tooMany = await call(keyA, "POST", "/interactive/send/list", {
+      sessionId: SESSION, to: "5585999990000", description: "x", buttonText: "Ver",
+      sections: [{ rows: rows(6) }, { rows: rows(6) }],
+    });
+    expect(tooMany.statusCode).toBe(400);
+  });
+
   it("deletes the session and lets the same id be created again", async () => {
     const old = await connectionOf(A, SESSION);
     const deleted = await call(keyA, "DELETE", `/sessions/${SESSION}`);

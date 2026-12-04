@@ -1,5 +1,6 @@
 import {
   BUTTONS_LIMITS,
+  LIST_LIMITS,
   CompatSessionError,
   MessageRejectedError,
   MetaSignupError,
@@ -82,20 +83,25 @@ const META_SIGNUP_ERRORS: Record<MetaSignupError["reason"], [number, string]> = 
   tenant_inactive: [403, "Session is suspended"],
 };
 
-/** Meta caps a reply button title at 20 characters: a longer one is cut at a word, with an ellipsis. */
-export function shortTitle(title: string): string {
-  const clean = title.replace(/\s+/g, " ").trim();
-  if (clean.length <= BUTTONS_LIMITS.maxTitle) return clean;
-  const room = clean.slice(0, BUTTONS_LIMITS.maxTitle - 1);
+/** Cuts a text to Meta's limit at a word, with an ellipsis (button titles, list rows and so on). */
+export function cutText(text: string, max: number): string {
+  const clean = text.replace(/\s+/g, " ").trim();
+  if (clean.length <= max) return clean;
+  const room = clean.slice(0, max - 1);
   const atWord = room.lastIndexOf(" ");
   return `${(atWord >= 8 ? room.slice(0, atWord) : room).trimEnd()}…`;
+}
+
+/** Meta caps a reply button title at 20 characters: a longer one is cut at a word, with an ellipsis. */
+export function shortTitle(title: string): string {
+  return cutText(title, BUTTONS_LIMITS.maxTitle);
 }
 
 const SEND_ERRORS: Record<MessageRejectedError["reason"], [number, string]> = {
   connection_not_found: [404, "Session not found"],
   connection_not_ready: [400, "Session is not connected"],
   tenant_inactive: [403, "Session is suspended"],
-  buttons_not_supported: [422, "Buttons are only available on official (Meta) sessions"],
+  buttons_not_supported: [422, "Buttons and lists are only available on official (Meta) sessions"],
 };
 
 const COMPAT_ERRORS: Record<CompatSessionError["reason"], [number, string]> = {
@@ -456,7 +462,7 @@ export const dapiCompatRoutes: FastifyPluginAsync<DapiCompatRouteOptions> = asyn
   ) => {
     const to = rawTo.split("@")[0]?.replace(/\D/g, "") ?? "";
     if (!/^[0-9]{8,15}$/.test(to)) return fail(reply, 400, "to must be a phone number with country code");
-    if (content.type !== "text" && content.type !== "buttons") {
+    if (content.type !== "text" && content.type !== "buttons" && content.type !== "list") {
       const issue = checkWebhookUrl(content.url);
       if (issue) return fail(reply, 400, "media URL must be a public https URL");
     }
@@ -614,6 +620,74 @@ export const dapiCompatRoutes: FastifyPluginAsync<DapiCompatRouteOptions> = asyn
       text: request.body.body,
       buttons: request.body.buttons.map(button => ({ id: button.id, title: shortTitle(button.title) })),
     }),
+  );
+
+  /**
+   * List message (D-API `interactive/send/list`): a button that opens the rows to pick one. Sent as a
+   * Meta interactive list on official sessions (up to 10 rows in all, row title cut at 24 characters);
+   * WhatsApp Web sessions answer 422 so the integrator falls back to plain text with the options.
+   * The customer's pick comes back as an inbound message with the row title.
+   */
+  app.post<{ Body: SendBody & {
+    title?: string | null;
+    description: string;
+    buttonText: string;
+    footerText?: string | null;
+    sections: Array<{ title?: string | null; rows: Array<{ rowId: string; title: string; description?: string | null }> }>;
+  } }>(
+    "/interactive/send/list",
+    sendSchema(["description", "buttonText", "sections"], {
+      title: { type: ["string", "null"], maxLength: 200 },
+      description: { type: "string", minLength: 1, maxLength: LIST_LIMITS.maxText },
+      buttonText: { type: "string", minLength: 1, maxLength: 200 },
+      footerText: { type: ["string", "null"], maxLength: 200 },
+      sections: {
+        type: "array",
+        minItems: 1,
+        maxItems: LIST_LIMITS.maxSections,
+        items: {
+          type: "object",
+          required: ["rows"],
+          properties: {
+            title: { type: ["string", "null"], maxLength: 200 },
+            rows: {
+              type: "array",
+              minItems: 1,
+              maxItems: LIST_LIMITS.maxRows,
+              items: {
+                type: "object",
+                required: ["rowId", "title"],
+                properties: {
+                  rowId: { type: "string", minLength: 1, maxLength: LIST_LIMITS.maxId },
+                  title: { type: "string", minLength: 1, maxLength: 200 },
+                  description: { type: ["string", "null"], maxLength: 500 },
+                },
+              },
+            },
+          },
+        },
+      },
+    }),
+    async (request, reply) => {
+      const body = request.body;
+      const rows = body.sections.reduce((total, section) => total + section.rows.length, 0);
+      if (rows > LIST_LIMITS.maxRows) return fail(reply, 400, `a list has at most ${LIST_LIMITS.maxRows} rows in all sections`);
+      return send(request, reply, body.sessionId, body.to, {
+        type: "list",
+        text: body.description,
+        buttonText: cutText(body.buttonText, LIST_LIMITS.maxButtonText),
+        header: body.title ? cutText(body.title, LIST_LIMITS.maxHeader) : null,
+        footer: body.footerText ? cutText(body.footerText, LIST_LIMITS.maxFooter) : null,
+        sections: body.sections.map(section => ({
+          title: section.title ? cutText(section.title, LIST_LIMITS.maxSectionTitle) : null,
+          rows: section.rows.map(row => ({
+            id: row.rowId,
+            title: cutText(row.title, LIST_LIMITS.maxRowTitle),
+            description: row.description ? cutText(row.description, LIST_LIMITS.maxRowDescription) : null,
+          })),
+        })),
+      });
+    },
   );
 
   /**
