@@ -21,6 +21,7 @@ export interface MetaMessageTemplate {
   parameter_format?: string | null;
   quality_score?: Record<string, unknown> | null;
   message_send_ttl_seconds?: number | null;
+  last_updated_time?: string | null;
 }
 
 export interface MetaMediaInfo {
@@ -169,7 +170,7 @@ export function createMetaGraph(options: {
       // Meta paginates this edge. Cap the number of pages to keep one request bounded.
       for (let page = 0; page < 20; page += 1) {
         const query = new URLSearchParams({
-          fields: "id,name,status,category,language,components,parameter_format,quality_score,message_send_ttl_seconds",
+          fields: "id,name,status,category,language,components,parameter_format,quality_score,message_send_ttl_seconds,last_updated_time",
           limit: "100",
         });
         if (after) query.set("after", after);
@@ -187,6 +188,7 @@ export function createMetaGraph(options: {
             quality_score: item.quality_score && typeof item.quality_score === "object" && !Array.isArray(item.quality_score)
               ? item.quality_score as Record<string, unknown> : null,
             message_send_ttl_seconds: typeof item.message_send_ttl_seconds === "number" ? item.message_send_ttl_seconds : null,
+            last_updated_time: typeof item.last_updated_time === "string" ? item.last_updated_time : null,
           });
         }
         const nextAfter = body.paging?.cursors?.after ?? null;
