@@ -37,4 +37,8 @@ export class FakeSessions implements SessionGateway {
     this.metaSignups.push([connectionId, code]);
     return this.metaSignupResult;
   }
+  readonly templates = new Map<string, Array<{ id: string; name: string; status: string; category: string; language: string; components: Array<Record<string, unknown>> }>>();
+  async listMetaTemplates(connectionId: string) {
+    return this.templates.get(connectionId) ?? [];
+  }
 }
