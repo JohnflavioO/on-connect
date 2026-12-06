@@ -557,7 +557,7 @@ export const dapiCompatRoutes: FastifyPluginAsync<DapiCompatRouteOptions> = asyn
       if (session.provider !== "meta_cloud") return fail(reply, 422, "WhatsApp templates are only available on official (Meta) sessions");
       try {
         const templates = await sessions.listMetaTemplates(session.connectionId);
-        if (!templates) return fail(reply, 504, "Meta template catalog request timed out");
+        if (!templates) return await fail(reply, 504, "Meta template catalog request timed out");
         return { success: true, sessionId: session.sessionId, data: { templates } };
       } catch (error) {
         request.log.warn({ sessionId: session.sessionId, err: error }, "Meta template catalog request failed");
