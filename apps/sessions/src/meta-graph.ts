@@ -32,6 +32,7 @@ export interface MetaMediaInfo {
 /** Body of POST /{phone-number-id}/messages, without the common fields. */
 export type MetaOutgoing =
   | { type: "text"; text: { body: string; preview_url: boolean } }
+  | { type: "template"; template: { name: string; language: { code: string }; components?: Array<Record<string, unknown>> } }
   | { type: "image"; image: { link: string; caption?: string } }
   | { type: "video"; video: { link: string; caption?: string } }
   | { type: "audio"; audio: { link: string } }
