@@ -77,6 +77,19 @@ describe("Meta webhook mapping", () => {
       .toEqual({ type: "document", document: { link: "https://x.example/n.pdf", filename: "n.pdf" } });
     expect(toMetaOutgoing({ type: "audio", url: "https://x.example/v.ogg", voice: true }))
       .toEqual({ type: "audio", audio: { link: "https://x.example/v.ogg" } });
+    expect(toMetaOutgoing({
+      type: "template",
+      name: "lembrete_agendamento",
+      language: "pt_BR",
+      components: [{ type: "body", parameters: [{ type: "text", parameter_name: "nome_cliente", text: "Ana" }] }],
+    })).toEqual({
+      type: "template",
+      template: {
+        name: "lembrete_agendamento",
+        language: { code: "pt_BR" },
+        components: [{ type: "body", parameters: [{ type: "text", parameter_name: "nome_cliente", text: "Ana" }] }],
+      },
+    });
   });
 
   it("sends a list as an interactive list message", () => {
@@ -127,6 +140,29 @@ describe("Graph API client", () => {
     expect(JSON.parse(init?.body as string)).toMatchObject({ messaging_product: "whatsapp", to: "5585999132494", type: "text" });
   });
 
+  it("lists WABA templates with named-parameter metadata and follows cursors", async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(json(200, {
+        data: [{ id: "tpl-1", name: "lembrete_agendamento", status: "APPROVED", category: "UTILITY",
+          language: "pt_BR", parameter_format: "NAMED", components: [{ type: "BODY", text: "Olá {{nome_cliente}}" }] }],
+        paging: { cursors: { after: "cursor-1" }, next: "https://graph.facebook.com/next" },
+      }))
+      .mockResolvedValueOnce(json(200, {
+        data: [{ id: "tpl-2", name: "campanha_tendidesk", status: "REJECTED", category: "MARKETING",
+          language: "pt_BR", components: [{ type: "BODY", text: "Novidade {{novidade}}" }] }],
+      }));
+    const graph = createMetaGraph({ token: "t".repeat(20), version: "v23.0", fetch });
+    const templates = await graph.listMessageTemplates("1234567890");
+    expect(templates.map(item => [item.name, item.status, item.language])).toEqual([
+      ["lembrete_agendamento", "APPROVED", "pt_BR"],
+      ["campanha_tendidesk", "REJECTED", "pt_BR"],
+    ]);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(String(fetch.mock.calls[0]?.[0])).toContain("/1234567890/message_templates?");
+    expect(String(fetch.mock.calls[1]?.[0])).toContain("after=cursor-1");
+    expect(fetch.mock.calls[0]?.[1]?.headers).toMatchObject({ authorization: "Bearer " + "t".repeat(20) });
+  });
+
   it("tells permanent errors from retryable ones", async () => {
     const permanent = createMetaGraph({ token: "t".repeat(20), version: "v23.0",
       fetch: async () => json(400, { error: { code: 131047, message: "Re-engagement message" } }) });
@@ -157,7 +193,7 @@ describe("Graph API client", () => {
 function fakeStore(overrides: Partial<MetaProviderStore> = {}) {
   return {
     load: vi.fn<MetaProviderStore["load"]>(async (id) => ({
-      id, provider: "meta_cloud", status: "connecting", deleted: false, phoneNumberId: PHONE_ID,
+      id, provider: "meta_cloud", status: "connecting", deleted: false, phoneNumberId: PHONE_ID, wabaId: "1234567890",
     })),
     setStatus: vi.fn<MetaProviderStore["setStatus"]>(async () => undefined),
     recordInbound: vi.fn<MetaProviderStore["recordInbound"]>(async () => true),
