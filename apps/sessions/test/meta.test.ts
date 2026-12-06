@@ -227,7 +227,7 @@ const logger = pino({ level: "silent" });
 
 describe("Meta provider", () => {
   it("lists templates through the credential that belongs to the session", async () => {
-    const box = createSecretBox(Buffer.alloc(32, 7));
+    const box = createSecretBox(Buffer.alloc(32, 7).toString('base64'));
     const templates = [{ id: "tpl-1", name: "lembrete_agendamento", status: "APPROVED", category: "UTILITY",
       language: "pt_BR", components: [{ type: "BODY", text: "Olá {{nome_cliente}}" }] }];
     const listMessageTemplates = vi.fn(async (wabaId: string) => {
