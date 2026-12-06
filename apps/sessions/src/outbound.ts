@@ -66,8 +66,9 @@ export function createOutboundProcessor(deps: {
       await sender.sendText(connectionId, to, content.text, providerId);
       return;
     }
-    // Refused when the message is created; a job that still gets here fails instead of sending nothing.
+    // These content types require the official Meta Cloud API, so they are never downloaded as media.
     if (content.type === "buttons" || content.type === "list") throw new MediaUnavailableError("buttons_not_supported");
+    if (content.type === "template") throw new MediaUnavailableError("template_not_supported");
     const fetched = await fetchMedia(content.url);
     if (!fetched.ok) throw new MediaUnavailableError(fetched.error);
     await sender.sendMedia(connectionId, to, {
