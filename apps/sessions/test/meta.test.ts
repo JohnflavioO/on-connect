@@ -158,8 +158,12 @@ describe("Graph API client", () => {
       ["campanha_tendidesk", "REJECTED", "pt_BR"],
     ]);
     expect(fetch).toHaveBeenCalledTimes(2);
-    expect(String(fetch.mock.calls[0]?.[0])).toContain("/1234567890/message_templates?");
-    expect(String(fetch.mock.calls[1]?.[0])).toContain("after=cursor-1");
+    const firstRequest = fetch.mock.calls[0]?.[0];
+    const nextRequest = fetch.mock.calls[1]?.[0];
+    const firstUrl = typeof firstRequest === "string" ? firstRequest : firstRequest instanceof URL ? firstRequest.href : firstRequest?.url;
+    const nextUrl = typeof nextRequest === "string" ? nextRequest : nextRequest instanceof URL ? nextRequest.href : nextRequest?.url;
+    expect(firstUrl).toContain("/1234567890/message_templates?");
+    expect(nextUrl).toContain("after=cursor-1");
     expect(fetch.mock.calls[0]?.[1]?.headers).toMatchObject({ authorization: "Bearer " + "t".repeat(20) });
   });
 
