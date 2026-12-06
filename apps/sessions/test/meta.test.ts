@@ -213,6 +213,7 @@ function fakeGraph(overrides: Partial<MetaGraph> = {}): MetaGraph {
     phoneNumber: vi.fn(async () => ({
       displayPhoneNumber: "+55 85 99913-2494", verifiedName: "Loja", qualityRating: "GREEN", messagingLimitTier: "TIER_1K",
     })),
+    listMessageTemplates: vi.fn(async () => []),
     sendMessage: vi.fn(async () => "wamid.OUT"),
     subscribeApp: vi.fn(async () => undefined),
     registerPhone: vi.fn(async () => undefined),
@@ -225,6 +226,29 @@ function fakeGraph(overrides: Partial<MetaGraph> = {}): MetaGraph {
 const logger = pino({ level: "silent" });
 
 describe("Meta provider", () => {
+  it("lists templates through the credential that belongs to the session", async () => {
+    const box = createSecretBox(Buffer.alloc(32, 7));
+    const templates = [{ id: "tpl-1", name: "lembrete_agendamento", status: "APPROVED", category: "UTILITY",
+      language: "pt_BR", components: [{ type: "BODY", text: "Olá {{nome_cliente}}" }] }];
+    const listMessageTemplates = vi.fn(async (wabaId: string) => {
+      expect(wabaId).toBe("1234567890");
+      return templates;
+    });
+    const provider = createMetaProvider({
+      graph: null,
+      graphForToken: () => fakeGraph({ listMessageTemplates }),
+      box,
+      store: fakeStore({
+        loadMetaCredential: vi.fn(async () => box.sealParts(
+          JSON.stringify({ token: "customer-token-1234567890", pin: "123456" }), "meta_credential:conn-1",
+        )),
+      }),
+      media: null, maxMediaBytes: 100, logger,
+    });
+    await expect(provider.listTemplates("conn-1")).resolves.toEqual(templates);
+    expect(listMessageTemplates).toHaveBeenCalledTimes(1);
+  });
+
   it("marks a number connected with what Meta reports", async () => {
     const store = fakeStore();
     const provider = createMetaProvider({ graph: fakeGraph(), store, media: null, maxMediaBytes: 100, logger });
