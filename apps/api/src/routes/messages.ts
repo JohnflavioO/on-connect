@@ -31,6 +31,7 @@ const REJECTIONS: Record<MessageRejectedError["reason"], [number, string, string
   connection_not_ready: [409, "connection_not_ready", "Connection is not connected"],
   tenant_inactive: [409, "tenant_inactive", "Tenant or connection is suspended"],
   buttons_not_supported: [422, "buttons_not_supported", "Buttons are only available on official (Meta) connections"],
+  template_not_supported: [422, "template_not_supported", "Templates are only available on official (Meta) connections"],
 };
 
 function problem(request: FastifyRequest, reply: FastifyReply, status: number, error: string, message: string) {
