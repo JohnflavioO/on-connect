@@ -51,6 +51,7 @@ export type MetaTemplateRecord = {
   parameter_format?: string | null;
   quality_score?: Record<string, unknown> | null;
   message_send_ttl_seconds?: number | null;
+  last_updated_time?: string | null;
 };
 
 export interface SessionGateway {
@@ -82,7 +83,8 @@ export interface SessionGateway {
     connectionId: string,
     code: string,
     timeoutMs?: number,
-  ): Promise<{ ok: true } | { ok: false; error: string } | undefined>;
+  ): Promise<{ ok: true } | { ok: false; error: string } | undefined>;  /** Lists templates for one official Meta connection (never exposes its token). */
+  listMetaTemplates(connectionId: string, timeoutMs?: number): Promise<MetaTemplateRecord[] | undefined>;
 }
 
 export interface SessionGatewayOptions {
