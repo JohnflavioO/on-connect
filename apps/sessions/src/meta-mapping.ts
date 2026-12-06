@@ -177,6 +177,15 @@ export function toMetaOutgoing(content: OutboundContent): MetaOutgoing {
   switch (content.type) {
     case "text":
       return { type: "text", text: { body: content.text, preview_url: false } };
+    case "template":
+      return {
+        type: "template",
+        template: {
+          name: content.name,
+          language: { code: content.language },
+          ...(content.components?.length ? { components: content.components } : {}),
+        },
+      };
     case "buttons":
       return {
         type: "interactive",
