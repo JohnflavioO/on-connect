@@ -124,6 +124,17 @@ async function main(): Promise<void> {
           await redis.set(sessionKeys.metaSignup(command.requestId), outcome.ok ? "ok" : `error:${outcome.error}`, "EX", 120);
           return undefined;
         }
+        case "meta-templates": {
+          try {
+            const templates = await meta.listTemplates(command.connectionId);
+            await redis.set(sessionKeys.metaTemplates(command.requestId), JSON.stringify({ ok: true, templates }), "EX", 120);
+          } catch (error) {
+            const message = error instanceof Error ? error.message.slice(0, 500) : "Could not read Meta templates";
+            logger.warn({ connectionId: command.connectionId, message }, "Meta template catalog read failed");
+            await redis.set(sessionKeys.metaTemplates(command.requestId), JSON.stringify({ ok: false, error: message }), "EX", 120);
+          }
+          return undefined;
+        }
         case "profile-picture": {
           // "" means "asked, none": the API tells it apart from a timeout.
           const url = await manager.profilePictureUrl(command.connectionId, command.phoneNumber);
