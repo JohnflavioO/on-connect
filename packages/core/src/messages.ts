@@ -94,7 +94,7 @@ export function toMessage(row: MessageRow): Message {
 }
 
 export class MessageRejectedError extends Error {
-  constructor(readonly reason: "connection_not_found" | "connection_not_ready" | "tenant_inactive" | "buttons_not_supported") {
+  constructor(readonly reason: "connection_not_found" | "connection_not_ready" | "tenant_inactive" | "buttons_not_supported" | "template_not_supported") {
     super(reason);
     this.name = "MessageRejectedError";
   }
@@ -121,6 +121,7 @@ export function generateWhatsappMessageId(): string {
  */
 export type OutboundContent =
   | { type: "text"; text: string }
+  | { type: "template"; name: string; language: string; components?: Array<Record<string, unknown>> }
   | { type: "image" | "video"; url: string; caption?: string | null }
   | { type: "audio"; url: string; voice?: boolean }
   | { type: "document"; url: string; fileName?: string | null; mimetype?: string | null; caption?: string | null }
@@ -200,6 +201,9 @@ export async function createOutboundMessage(
   // Reply buttons and lists exist only on the official API: WhatsApp Web no longer delivers them reliably.
   if ((input.content.type === "buttons" || input.content.type === "list") && row.provider !== "meta_cloud") {
     throw new MessageRejectedError("buttons_not_supported");
+  }
+  if (input.content.type === "template" && row.provider !== "meta_cloud") {
+    throw new MessageRejectedError("template_not_supported");
   }
   // Meta assigns the message id when it accepts the send; an id made up
   // here (D-API layer) would never match Meta's statuses.

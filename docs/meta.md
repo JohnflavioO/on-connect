@@ -133,3 +133,14 @@ própria conta do WhatsApp na Meta (a Meta cobra dele).
   **Allowed domains**; webhook com os campos `messages` e `account_update`.
 - Exige que a empresa seja Provedor de Tecnologia para clientes de fora. Antes disso, em modo de
   desenvolvimento, só administradores e testadores do app conseguem concluir o cadastro.
+
+## Message templates
+
+Each official Meta Cloud API connection is associated with its own WhatsApp Business Account. The template catalogue must be read from that connection's WABA using its stored customer credential.
+
+On Connect's DAPI compatibility API exposes:
+
+- `GET /sessions/:sessionId/templates` to synchronize the current catalogue and approval states.
+- `POST /messages/send/template` to send an approved template using its exact name and language.
+
+The send endpoint revalidates `APPROVED` status against the session's WABA before dispatch. QR / WhatsApp Web sessions cannot send Meta templates. The customer Meta token is never returned to TendiDesk.

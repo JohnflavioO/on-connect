@@ -16,7 +16,8 @@ export type SessionCommand =
   | { type: "pairing-code"; connectionId: string; phoneNumber: string }
   | { type: "profile-picture"; connectionId: string; phoneNumber: string; requestId: string }
   /** Meta Embedded Signup: the code (valid 5 minutes, single use) to finish onboarding. */
-  | { type: "meta-signup"; connectionId: string; code: string; requestId: string };
+  | { type: "meta-signup"; connectionId: string; code: string; requestId: string }
+  | { type: "meta-templates"; connectionId: string; requestId: string };
 
 const KEY_PREFIX = `${QUEUE_PREFIX}:wa`;
 
@@ -31,6 +32,8 @@ export const sessionKeys = {
   authState: (connectionId: string) => `${KEY_PREFIX}:auth:${connectionId}`,
   /** Outcome of one Meta signup: "ok" or "error:<code>". */
   metaSignup: (requestId: string) => `${KEY_PREFIX}:meta-signup:${requestId}`,
+  /** Short-lived answer to a Meta template catalog read. */
+  metaTemplates: (requestId: string) => `${KEY_PREFIX}:meta-templates:${requestId}`,
 } as const;
 
 /** WhatsApp rotates the QR roughly every 20 seconds. */
@@ -38,6 +41,19 @@ export const QR_TTL_SECONDS = 60;
 export const PAIRING_CODE_TTL_SECONDS = 120;
 
 /** What the API needs from the sessions process. */
+export type MetaTemplateRecord = {
+  id: string;
+  name: string;
+  status: string;
+  category: string;
+  language: string;
+  components: Array<Record<string, unknown>>;
+  parameter_format?: string | null;
+  quality_score?: Record<string, unknown> | null;
+  message_send_ttl_seconds?: number | null;
+  last_updated_time?: string | null;
+};
+
 export interface SessionGateway {
   start(connectionId: string): Promise<void>;
   logout(connectionId: string): Promise<void>;
@@ -67,7 +83,8 @@ export interface SessionGateway {
     connectionId: string,
     code: string,
     timeoutMs?: number,
-  ): Promise<{ ok: true } | { ok: false; error: string } | undefined>;
+  ): Promise<{ ok: true } | { ok: false; error: string } | undefined>;  /** Lists templates for one official Meta connection (never exposes its token). */
+  listMetaTemplates(connectionId: string, timeoutMs?: number): Promise<MetaTemplateRecord[] | undefined>;
 }
 
 export interface SessionGatewayOptions {
@@ -140,6 +157,25 @@ export function createSessionGateway(options: SessionGatewayOptions): SessionGat
         if (answer === "ok") return { ok: true };
         if (answer?.startsWith("error:")) return { ok: false, error: answer.slice("error:".length) };
         await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
+      }
+      return undefined;
+    },
+    async listMetaTemplates(connectionId, timeoutMs = 25_000) {
+      const requestId = randomUUID();
+      const key = sessionKeys.metaTemplates(requestId);
+      await queue.add("meta-templates", { type: "meta-templates", connectionId, requestId },
+        { attempts: 1, removeOnComplete: true, removeOnFail: true });
+      const deadline = Date.now() + timeoutMs;
+      while (Date.now() < deadline) {
+        const answer = await redis.getdel(key);
+        if (answer) {
+          let result: { ok?: boolean; templates?: MetaTemplateRecord[]; error?: string };
+          try { result = JSON.parse(answer) as typeof result; }
+          catch { throw new Error("Meta template catalog returned an invalid response"); }
+          if (result.ok && Array.isArray(result.templates)) return result.templates;
+          throw new Error(result.error || "Could not read Meta templates");
+        }
+        await new Promise((resolve) => setTimeout(resolve, Math.min(pollIntervalMs, 250)));
       }
       return undefined;
     },

@@ -102,6 +102,7 @@ const SEND_ERRORS: Record<MessageRejectedError["reason"], [number, string]> = {
   connection_not_ready: [400, "Session is not connected"],
   tenant_inactive: [403, "Session is suspended"],
   buttons_not_supported: [422, "Buttons and lists are only available on official (Meta) sessions"],
+  template_not_supported: [422, "WhatsApp templates are only available on official (Meta) sessions"],
 };
 
 const COMPAT_ERRORS: Record<CompatSessionError["reason"], [number, string]> = {
@@ -462,7 +463,7 @@ export const dapiCompatRoutes: FastifyPluginAsync<DapiCompatRouteOptions> = asyn
   ) => {
     const to = rawTo.split("@")[0]?.replace(/\D/g, "") ?? "";
     if (!/^[0-9]{8,15}$/.test(to)) return fail(reply, 400, "to must be a phone number with country code");
-    if (content.type !== "text" && content.type !== "buttons" && content.type !== "list") {
+    if (content.type === "image" || content.type === "video" || content.type === "audio" || content.type === "document") {
       const issue = checkWebhookUrl(content.url);
       if (issue) return fail(reply, 400, "media URL must be a public https URL");
     }
@@ -546,6 +547,68 @@ export const dapiCompatRoutes: FastifyPluginAsync<DapiCompatRouteOptions> = asyn
   const MEDIA_URL = { type: "string", minLength: 9, maxLength: 4096 };
 
   type SendBody = { sessionId: string; to: string; caption?: string | null };
+
+  app.get<{ Params: Params }>(
+    "/sessions/:sessionId/templates",
+    { schema: { params: sessionParams } },
+    async (request, reply) => {
+      const session = await load(request, request.params.sessionId);
+      if (!session) return notFound(reply);
+      if (session.provider !== "meta_cloud") return fail(reply, 422, "WhatsApp templates are only available on official (Meta) sessions");
+      try {
+        const templates = await sessions.listMetaTemplates(session.connectionId);
+        if (!templates) return await fail(reply, 504, "Meta template catalog request timed out");
+        return { success: true, sessionId: session.sessionId, data: { templates } };
+      } catch (error) {
+        request.log.warn({ sessionId: session.sessionId, err: error }, "Meta template catalog request failed");
+        return fail(reply, 502, error instanceof Error ? error.message.slice(0, 300) : "Could not read Meta templates");
+      }
+    },
+  );
+
+  app.post<{
+    Body: SendBody & { templateName: string; language: string; components?: Array<Record<string, unknown>> };
+  }>(
+    "/messages/send/template",
+    {
+      schema: {
+        body: {
+          type: "object",
+          required: ["sessionId", "to", "templateName", "language"],
+          additionalProperties: false,
+          properties: {
+            sessionId: { type: "string", pattern: SESSION_ID },
+            to: { type: "string", minLength: 8, maxLength: 64 },
+            templateName: { type: "string", pattern: "^[a-z0-9_]{1,512}$" },
+            language: { type: "string", pattern: "^[a-z]{2}_[A-Z]{2}$" },
+            components: { type: "array", maxItems: 10, items: { type: "object", additionalProperties: true } },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      const session = await load(request, request.body.sessionId);
+      if (!session) return notFound(reply);
+      if (session.provider !== "meta_cloud") return fail(reply, 422, "WhatsApp templates are only available on official (Meta) sessions");
+      let templates;
+      try {
+        templates = await sessions.listMetaTemplates(session.connectionId);
+      } catch (error) {
+        request.log.warn({ sessionId: session.sessionId, err: error }, "Meta template approval check failed");
+        return fail(reply, 502, "Could not verify template approval with Meta");
+      }
+      if (!templates) return fail(reply, 504, "Meta template approval check timed out");
+      const approved = templates.some(template => template.name === request.body.templateName &&
+        template.language === request.body.language && template.status === "APPROVED");
+      if (!approved) return fail(reply, 409, "Template is not approved for this WhatsApp Business Account");
+      return send(request, reply, request.body.sessionId, request.body.to, {
+        type: "template",
+        name: request.body.templateName,
+        language: request.body.language,
+        ...(request.body.components?.length ? { components: request.body.components } : {}),
+      });
+    },
+  );
 
   app.post<{ Body: SendBody & { text: string } }>(
     "/messages/send/text",

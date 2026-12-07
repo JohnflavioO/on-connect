@@ -76,6 +76,7 @@ export function createMetaProvider(deps: {
   const now = deps.now ?? (() => new Date());
   const newPin = deps.newPin ?? (() => String(randomInt(0, 1_000_000)).padStart(6, "0"));
   const ownGraphs = new Map<string, MetaGraph>();
+  const templateCache = new Map<string, { expiresAt: number; templates: Awaited<ReturnType<MetaGraph['listMessageTemplates']>> }>();
 
   /** The client for a connection: its customer's token when it has one, else the server's. */
   const graphFor = async (connectionId: string): Promise<MetaGraph | null> => {
@@ -153,6 +154,20 @@ export function createMetaProvider(deps: {
   return {
     sender,
     check,
+
+    /** Reads templates for this exact Meta WABA using its own protected token. */
+    async listTemplates(connectionId: string) {
+      const cached = templateCache.get(connectionId);
+      if (cached && cached.expiresAt > now().getTime()) return cached.templates;
+      const row = await store.load(connectionId);
+      if (!row || row.deleted || row.provider !== "meta_cloud") throw new MetaApiError(404, null, false, "Meta connection not found");
+      if (!row.wabaId) throw new MetaApiError(409, null, false, "WhatsApp Business Account id is missing");
+      const graph = await graphFor(connectionId);
+      if (!graph) throw new MetaNotConfiguredError();
+      const templates = await graph.listMessageTemplates(row.wabaId);
+      templateCache.set(connectionId, { expiresAt: now().getTime() + 60_000, templates });
+      return templates;
+    },
 
     /** "Desconectar" on a Meta number: On Connect stops using it; nothing changes at Meta. */
     async stop(connectionId: string): Promise<void> {

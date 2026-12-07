@@ -142,3 +142,14 @@ No Tendi, `DAPI_BASE_URL` é uma constante em `apps/web/lib/dapi.ts`; ela precis
 virar variável de ambiente. Então, por ambiente: `DAPI_BASE_URL` com a URL acima
 e `DAPI_API_KEY` com a chave do On Connect. Cada cliente lê o QR de novo (as
 sessões da D-API não migram). Voltar é trocar as duas variáveis de volta.
+
+### Official WhatsApp message templates
+
+Templates are scoped to the official Meta connection that owns the session. The API reads the customer WABA's catalogue with that connection's protected credential; it does not use a global portfolio token as a substitute.
+
+- `GET /sessions/:sessionId/templates` returns the Meta template catalogue, including approval status, category, language, components, named-parameter format, quality score, and validity metadata.
+- `POST /messages/send/template` sends `{ sessionId, to, templateName, language, components? }` through the official Cloud API.
+- The send route rechecks the selected template against that session's WABA and accepts only `APPROVED` templates for the exact name and language.
+- Template sends are rejected for QR / WhatsApp Web sessions with `template_not_supported`.
+- Template `components` use Meta's native structure. Named text parameters use `parameter_name`; media headers and URL button parameters are passed as component parameters.
+- The DAPI key remains the only credential exposed to client applications; Meta access tokens stay inside the sessions service.

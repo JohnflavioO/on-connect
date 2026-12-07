@@ -11,6 +11,19 @@ export interface MetaPhoneNumber {
   messagingLimitTier: string | null;
 }
 
+export interface MetaMessageTemplate {
+  id: string;
+  name: string;
+  status: string;
+  category: string;
+  language: string;
+  components: Array<Record<string, unknown>>;
+  parameter_format?: string | null;
+  quality_score?: Record<string, unknown> | null;
+  message_send_ttl_seconds?: number | null;
+  last_updated_time?: string | null;
+}
+
 export interface MetaMediaInfo {
   url: string;
   mimetype: string | null;
@@ -20,6 +33,7 @@ export interface MetaMediaInfo {
 /** Body of POST /{phone-number-id}/messages, without the common fields. */
 export type MetaOutgoing =
   | { type: "text"; text: { body: string; preview_url: boolean } }
+  | { type: "template"; template: { name: string; language: { code: string }; components?: Array<Record<string, unknown>> } }
   | { type: "image"; image: { link: string; caption?: string } }
   | { type: "video"; video: { link: string; caption?: string } }
   | { type: "audio"; audio: { link: string } }
@@ -44,6 +58,8 @@ export interface MetaGraph {
   registerPhone(phoneNumberId: string, pin: string): Promise<void>;
   /** The WhatsApp message id (wamid) Meta assigned. */
   sendMessage(phoneNumberId: string, to: string, message: MetaOutgoing): Promise<string>;
+  /** Templates belonging to the connected WABA; token stays inside the sessions process. */
+  listMessageTemplates(wabaId: string): Promise<MetaMessageTemplate[]>;
   mediaInfo(mediaId: string): Promise<MetaMediaInfo>;
   /** The file at a media URL from mediaInfo; null when larger than maxBytes. */
   downloadMedia(url: string, maxBytes: number): Promise<Buffer | null>;
@@ -148,6 +164,39 @@ export function createMetaGraph(options: {
       return id;
     },
 
+    async listMessageTemplates(wabaId) {
+      const templates: MetaMessageTemplate[] = [];
+      let after: string | null = null;
+      // Meta paginates this edge. Cap the number of pages to keep one request bounded.
+      for (let page = 0; page < 20; page += 1) {
+        const query = new URLSearchParams({
+          fields: "id,name,status,category,language,components,parameter_format,quality_score,message_send_ttl_seconds,last_updated_time",
+          limit: "100",
+        });
+        if (after) query.set("after", after);
+        const body = await call<{ data?: Array<Record<string, unknown>>; paging?: { cursors?: { after?: string }; next?: string } }>(
+          encodeURIComponent(wabaId) + "/message_templates?" + query.toString(),
+        );
+        for (const item of body.data ?? []) {
+          if (typeof item.id !== "string" || typeof item.name !== "string" || typeof item.status !== "string" ||
+              typeof item.category !== "string" || typeof item.language !== "string") continue;
+          templates.push({
+            id: item.id, name: item.name, status: item.status, category: item.category, language: item.language,
+            components: Array.isArray(item.components) ? item.components.filter((component): component is Record<string, unknown> =>
+              Boolean(component && typeof component === "object" && !Array.isArray(component))) : [],
+            parameter_format: typeof item.parameter_format === "string" ? item.parameter_format : null,
+            quality_score: item.quality_score && typeof item.quality_score === "object" && !Array.isArray(item.quality_score)
+              ? item.quality_score as Record<string, unknown> : null,
+            message_send_ttl_seconds: typeof item.message_send_ttl_seconds === "number" ? item.message_send_ttl_seconds : null,
+            last_updated_time: typeof item.last_updated_time === "string" ? item.last_updated_time : null,
+          });
+        }
+        const nextAfter = body.paging?.cursors?.after ?? null;
+        if (!body.paging?.next || !nextAfter || nextAfter === after) break;
+        after = nextAfter;
+      }
+      return templates;
+    },
     async mediaInfo(mediaId) {
       const body = await call<{ url?: string; mime_type?: string; file_size?: number }>(encodeURIComponent(mediaId));
       if (!body.url) throw new MetaApiError(200, null, false, "Media has no URL");
