@@ -15,6 +15,8 @@ const read = (name: string): Buffer => readFileSync(new URL(`../assets/${name}`,
 
 export const LOGO_PNG = read("logo.png");
 export const ICON_PNG = read("icon.png");
+/** Meta symbol (official file, transparent background) for the Tech Provider mark in the footer. */
+export const META_LOGO_PNG = read("meta-logo.png");
 
 /** icon.png is 348x375: centered in a 64x64 dark tile with some padding. */
 export const FAVICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">

@@ -226,6 +226,11 @@ describe("public site and admin sign-in", () => {
     const docs = await instance.inject({ url: "/docs", headers: proxyHeaders });
 
     expect(home.body).toContain('href="/docs">Documentação');
+    expect(home.body).toContain("O On Connect é uma solução <strong>Studio On Design</strong>.");
+    expect(home.body).toMatch(/class="footer-partner">\s*<img src="\/admin\/assets\/meta-logo.png" alt="Meta"[^>]*>\s*<p>Provedor de Tecnologia<\/p>/);
+    const metaLogo = await instance.inject({ url: "/admin/assets/meta-logo.png", headers: proxyHeaders });
+    expect(metaLogo.statusCode).toBe(200);
+    expect(metaLogo.headers["content-type"]).toBe("image/png");
     expect(dashboard.body).toMatch(/class="sidebar-docs" href="\/docs".*Documentação/);
     expect(docs.statusCode).toBe(200);
     expect(docs.headers["content-type"]).toContain("text/html");
