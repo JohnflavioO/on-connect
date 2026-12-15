@@ -42,7 +42,7 @@ export function landingPage(): string {
     <div class="public-container public-hero">
       <div class="public-copy">
         <p class="public-kicker">API de WhatsApp para SaaS</p>
-        <h1 id="hero-title">Coloque o WhatsApp <em>dentro do seu produto.</em></h1>
+        <h1 id="hero-title">Coloque o WhatsApp <em class="hero-rotator"><span>dentro do seu produto.</span><span aria-hidden="true">no seu CRM.</span><span aria-hidden="true">no seu atendimento.</span><span aria-hidden="true">na sua plataforma.</span></em></h1>
         <p>Envie mensagens pelo seu sistema, receba eventos em tempo real por webhooks e acompanhe as conexões de cada cliente no painel.</p>
         <div class="public-actions">
           <a class="public-primary" href="#plano">Ver plano ${icon("arrow")}</a>

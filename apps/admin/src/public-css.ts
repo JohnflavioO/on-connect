@@ -94,6 +94,21 @@ export const PUBLIC_CSS = `
 .public-actions { display: flex; flex-wrap: wrap; gap: 15px 22px; align-items: center; margin-top: 30px; }
 .public-copy h1 { font-size: clamp(36px, 5.15vw, 70px); text-wrap: initial; }
 .public-copy h1 em { display: block; color: #a0e9bd; }
+/* Phrases share one grid cell, so the title keeps the size of the longest one and never jumps. */
+.public-copy h1 .hero-rotator { display: grid; }
+.hero-rotator > span { grid-area: 1 / 1; animation: hero-phrase 16s ease-in-out infinite both; }
+.hero-rotator > span:nth-child(2) { animation-delay: 4s; }
+.hero-rotator > span:nth-child(3) { animation-delay: 8s; }
+.hero-rotator > span:nth-child(4) { animation-delay: 12s; }
+@keyframes hero-phrase {
+  0% { opacity: 0; transform: translateY(.18em); }
+  4%, 22% { opacity: 1; transform: none; }
+  25%, 100% { opacity: 0; transform: translateY(-.18em); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-rotator > span { animation: none; }
+  .hero-rotator > span + span { visibility: hidden; }
+}
 .public-copy > p:not(.public-kicker) { max-width: 490px; }
 .api-preview {
   margin: 0; min-width: 0; border: 1px solid #407364; border-radius: 18px;
