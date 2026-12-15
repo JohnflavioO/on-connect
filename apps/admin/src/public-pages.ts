@@ -141,6 +141,11 @@ Content-Type: application/json
     <div class="footer-brand">
       ${brand("/")}
       <p>API de conectividade WhatsApp para integrar mensagens e eventos ao seu sistema.</p>
+      <p class="footer-maker">O On Connect é uma solução <strong>Studio On Design</strong>.</p>
+    </div>
+    <div class="footer-partner">
+      <img src="/admin/assets/meta-logo.png" alt="Meta" width="800" height="559">
+      <p>Provedor de Tecnologia</p>
     </div>
     <nav class="public-nav footer-nav" aria-label="Links do rodapé">
       <a href="#solucao">Solução</a><a href="#recursos">Recursos</a><a href="#como-funciona">Como funciona</a>
