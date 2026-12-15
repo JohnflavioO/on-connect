@@ -192,8 +192,10 @@ export const PUBLIC_CSS = `
 .footer-brand p { margin-top: 10px; max-width: 360px; }
 .footer-brand .footer-maker { margin-top: 6px; font-size: 13px; }
 .footer-maker strong { color: var(--text); font-weight: 600; }
+.footer-partners { display: flex; align-items: flex-end; gap: 32px; }
 .footer-partner { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .footer-partner img { width: 52px; height: auto; }
+.footer-partner-tendi img { width: 84px; }
 .footer-partner p { margin: 0; color: #aab4bd; font-size: 12px; font-weight: 600; letter-spacing: .02em; }
 .footer-meta { border-top: 1px solid var(--line); padding-block: 12px 20px; color: var(--muted); font-size: 12px; }
 .public-site .login-layout {

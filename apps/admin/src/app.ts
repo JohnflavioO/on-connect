@@ -8,7 +8,7 @@ import { documentationPage } from "./documentation-page.js";
 import { dataDeletionPage, privacyPage, termsPage } from "./legal-pages.js";
 import { landingPage, loginPage } from "./public-pages.js";
 import { CSS, JS } from "./assets.js";
-import { FAVICON_SVG, ICON_PNG, LOGO_PNG, META_LOGO_PNG } from "./brand.js";
+import { FAVICON_SVG, ICON_PNG, LOGO_PNG, META_LOGO_PNG, TENDIDESK_LOGO_PNG } from "./brand.js";
 import { connectionTable, dashboardView } from "./dashboard.js";
 import { badge, formatDate, formatNumber, html, icon, maskUrl, page, type PageAlert } from "./html.js";
 import { CONNECTION_TABS, connectionPage, type ConnectionTab } from "./connection-page.js";
@@ -100,7 +100,7 @@ export async function buildAdminApp(options: AdminAppOptions): Promise<FastifyIn
       || path === "/admin/login" || path === "/assets/on-connect.css"
       || path === "/admin/assets/admin.css" || path === "/admin/assets/logo.png"
       || path === "/admin/assets/icon.png" || path === "/admin/assets/favicon.svg"
-      || path === "/admin/assets/meta-logo.png") return undefined;
+      || path === "/admin/assets/meta-logo.png" || path === "/admin/assets/tendidesk-logo.png") return undefined;
     if (!(await auth.authenticated(request.headers.cookie))) {
       if (request.method === "GET" || request.method === "HEAD") {
         return reply.redirect("/admin/login", 303);
@@ -160,6 +160,8 @@ export async function buildAdminApp(options: AdminAppOptions): Promise<FastifyIn
   app.get("/admin/assets/icon.png", async (_request, reply) => reply.type("image/png").send(ICON_PNG));
   app.get("/admin/assets/favicon.svg", async (_request, reply) => reply.type("image/svg+xml").send(FAVICON_SVG));
   app.get("/admin/assets/meta-logo.png", async (_request, reply) => reply.type("image/png").send(META_LOGO_PNG));
+  app.get("/admin/assets/tendidesk-logo.png", async (_request, reply) =>
+    reply.type("image/png").send(TENDIDESK_LOGO_PNG));
   app.get("/", async (_request, reply) => reply.type("text/html; charset=utf-8").send(landingPage()));
   app.get("/docs", async (_request, reply) =>
     reply.type("text/html; charset=utf-8").send(documentationPage(origin)));
